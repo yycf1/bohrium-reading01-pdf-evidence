@@ -1,0 +1,20 @@
+{
+  "scope": "One generated two-page PDF and one task, tested with local Codex CLI under matched conditions. Runs used the same prompt and tool permissions. The platform supplies its own cases and harness.",
+  "comparison": [
+    {
+      "pair": 1,
+      "baseline": {"finished": true, "body_in_order": "12/12", "wet_parameters": "2/2", "evidence_count": 17, "evidence_with_block_id": 0, "command_events": 9},
+      "skill": {"finished": true, "body_in_order": "12/12", "wet_parameters": "2/2", "evidence_count": 17, "evidence_with_block_id": 17, "command_events": 15}
+    },
+    {
+      "pair": 2,
+      "baseline": {"finished": true, "body_in_order": "12/12", "wet_parameters": "2/2", "evidence_count": 17, "evidence_with_block_id": 0, "command_events": 10, "elapsed_s": 72.30},
+      "skill": {"finished": true, "body_in_order": "12/12", "wet_parameters": "2/2", "evidence_count": 17, "evidence_with_block_id": 17, "command_events": 17, "elapsed_s": 98.15}
+    },
+    {
+      "pair": 3,
+      "status": "Both Codex runs terminated with a usage-limit event. The baseline had written a complete answer and the Skill run left a partial checkpoint. Excluded from comparisons of completed runs."
+    }
+  ],
+  "interpretation": "The completed pairs tied on the requested text and parameters. Skill-related evidence references included indexed block IDs for all 17 anchors. The Skill used more shell calls in both completed pairs and took longer in the measured pair."
+}

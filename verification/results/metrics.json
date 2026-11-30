@@ -1,0 +1,54 @@
+{
+  "native_order_3_runs": [
+    [
+      66,
+      66
+    ],
+    [
+      66,
+      66
+    ],
+    [
+      66,
+      66
+    ]
+  ],
+  "row_order_ablation": [
+    60,
+    66
+  ],
+  "grid_cells_with_crop": [
+    9,
+    9
+  ],
+  "body_quotes_with_crop": [
+    12,
+    12
+  ],
+  "alternate_contract_and_negative_quote_check": true,
+  "superscript_and_equation_number": true,
+  "heldout_rotated_three_columns_and_plain": [
+    [
+      36,
+      36
+    ],
+    [
+      3,
+      3
+    ]
+  ],
+  "missing_and_encrypted_reported": true,
+  "mixed_page_retains_native_text_and_flags_raster": true,
+  "mixed_page_ocr_read_28_ms": true,
+  "poppler_order": [
+    66,
+    66
+  ],
+  "bert_page1_landmark_pairs": [
+    6,
+    6
+  ],
+  "bert_same_baseline_fragment_order": true,
+  "pymupdf": "1.28.2",
+  "elapsed_s": 31.07
+}
