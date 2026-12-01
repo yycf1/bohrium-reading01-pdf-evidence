@@ -1,44 +1,43 @@
 ---
 name: pdf-evidence-reader
-description: Parse scientific PDFs into ordered passages, tables, formula and figure locations. Use for literature reading, parameter extraction, translation or document QA when claims must point to the original page and region.
+description: Parse and query scientific PDFs for literature reading, table value extraction, formula review and document QA with original-page evidence. Supports multicolumn page order, ruled tables, PDF text geometry and optional OCR.
 ---
 
 # 科研 PDF 阅读与证据定位
 
-## 1. 按当前案例建立输出
+## 1. 读取任务并定位证据
 
-读取实际的 `case.json`、`task.md`、`output_contract` 和列出的材料。先确定任务动词、所需字段、证据范围和指定文件。若有多份 PDF，给每份独立索引目录。确认页数与 PDF 页序，印刷页码另记。检查 `environment/resources.yaml`（如提供）的预装工具和路径。在 Harbor 中从 `/skills/weekly-skill` 定位本 Skill，在 `/app/work` 工作，正式产物写入 `/app/output`。本地可用任意等价路径。
+在 Harbor 读取 `/input/case.json`、`task.md` 和实际材料。以实际 `output_contract` 为准，原样保留 `case_id`，在 `/app/output/result.json` 尽早保存可用结果及待核实项。中间索引写入 `/app/work`；多份 PDF 分开建索引。按任务指定的页序工作，涉及全文的任务需覆盖相关范围。
 
-尽早创建符合当前合同的 `result.json` 部分结果，保留原始 `case_id` 和所有指定字段。标出尚待解析的项；字段类型、枚举、证据和文件名以本案为准。每完成一段有用工作，临时文件写完后原子替换结果。脚本只对 PDF 建索引，最终回答需由你按合同写出。
-
-## 2. 建立索引，定位关键区域
-
-```bash
+```sh
 S=/skills/weekly-skill
-python -B "$S/scripts/read_pdf.py" "$PDF" --out /app/work/paper
-python -B "$S/scripts/evidence.py" find /app/work/paper 'Table 2|表\s*2|calibration'
+PY=$(command -v python3 || command -v python)
+P=/app/work/paper
+"$PY" -B "$S/scripts/read_pdf.py" "$PDF" --out "$P"
+"$PY" -B "$S/scripts/evidence.py" outline "$P"
 ```
 
-用 `--pages 1,3-5` 可先取任务点名的页。未指定页时读取全文；大文档先用 `pdftotext -layout` 搜索候选位置，再精读原页，记录未检查范围。`index.json` 给出文件摘要、逐页文件和失败原因。`page-NNNN.json` 里的 `blocks` 已按建议读序排列，含块 ID、类型、原文、坐标，文字含行和跨度，检测到的有线表格含行、列和单元格坐标。用简短查询读取目标块，避免将整本的几何数据送入模型上下文。
+本地用 Skill 的实际绝对目录代替 `S`。只需局部时加 `--pages 1,3-5`。查看 `index.json` 的状态及出错页，优先使用查询命令，全文行框与字体跨度分开存放。PyMuPDF 缺失时可切换到 Poppler。实际工具和语言包以评测环境为准，详见[使用说明](USAGE.md)。
 
-- **双栏/跨栏**。算法寻找左右同时有文字的栏间空隙，跨栏对象划分上下区域，每区先读完左栏再读右栏。将边注、页码、重复页眉页脚与正文分别保留。遇到倾斜、竖排、RTL、注释密集或栏数在同一页改变时，先看原页对照。跨页续段保留两页引用。
-- **章节/全文**。依据原文编号、字号、粗体与上下文组织标题树。保留标题、作者映射、单位、摘要、题注、脚注及参考文献区。`heading_candidate` 是候选；一个标题或人名可能跨行。按任务需要交付层级或逐段正文。
-- **表格/参数**。对每个数值回溯完整列头（含多级表头）、行名、实验条件、单位和脚注。引用表号、页与单元格。合并格保留锚格及覆盖范围；空格、破折号和零分别处理。无框表可能只得到文字块，按原页的列坐标和行基线重建再抽查。跨页续表只在表号/单位/表头与前表一致且有连续性依据时合并，保留每段来源。
-- **公式/图**。保留原始符号、编号和位置。相邻的指数或脚注在平面文本中可能被连写。查看行内 `spans` 的 `script`、字号和基线，通过裁图确认。对正文引用与实际题注分别定位。图片与矢量检测框只是候选；按题意提取图号、图题或公式，不从示意图猜数值。
-- **扫描/乱码**。先查 `tesseract --list-langs`，选实际安装并对应材料的语种，例如追加 `--ocr-lang chi_sim+eng`。PyMuPDF 后端支持空文字页及混合页内缺少原生文字的大图片；如已有少量乱码文字覆盖图片、图块很小或 Poppler 只返回页眉，手动渲染目标区，核对 OCR 的小数点、负号与希腊字母。记录文字来源、OCR 低置信项和未能识别的位置。
+## 2. 查询目标字段
 
-## 3. 原页复核后完成当前案例
-
-```bash
-python -B "$S/scripts/evidence.py" crop "$PDF" 3 --bbox 40 80 295 170 --out /app/work/source.png
-python -B "$S/scripts/evidence.py" crop "$PDF" 3 --index /app/work/paper --out /app/work/order.png
-python -B "$S/scripts/evidence.py" check /input/case.json /app/output/result.json --index /app/work/paper
+```sh
+"$PY" -B "$S/scripts/evidence.py" find "$P" 'Figure 1|calibration' --kind caption
+"$PY" -B "$S/scripts/evidence.py" tables "$P"
+"$PY" -B "$S/scripts/evidence.py" cell "$P" --table 1 --row Wet --col Delay
 ```
 
-以上坐标仅示意，执行时替换成索引中的坐标。PyMuPDF 坐标为左上角原点、未旋转裁切页的 PDF 点；裁图脚本统一使用此坐标系。若使用 Poppler，按其 bbox 页面与 `pdftoppm -cropbox` 的同一渲染核对旋转页。若缺少 PyMuPDF，用 `pdftoppm -f N -l N -singlefile -r 144 -cropbox -png` 渲染指定页，每点对应 2 像素。
+- 章节定位用 `outline`；单页块序用 `outline --pages N`；指定段落、题注或公式用 `block INDEX ID`。公式检查 `linear`、`text_linear` 和 `block --spans`。分式等多行结构遇到 `linear_quality: partial` 时回看原页。
+- 表格按任务指定的行名、完整列头路径和单位引用。同一张表的多行可在一次调用中重复 `--row`，按需增加 `--limit`。多级列头可写 `--col Test F1`，单个含空格的表头请用引号。匹配多个结果时核对每个候选的行、页与坐标。OCR 表、未确认候选、空白和破折号保留原样；需要时裁图复核。续表链接保留实际来源页。
+- 引文优先保留 `text`，阅读可用 `text_flow`。剪裁原图核实旋转、乱码和低置信度 OCR。用实际安装的语种运行 `--ocr-lang`；不可读区域在结果中标出位置与原因。
 
-按照问题要求产出答案、翻译、字段或全文。尽量给关键值附文件、从 1 起的页序、原文短引和范围更小的区块或单元格。若合同允许，证据对象使用 `block_id`、`page`、`bbox`、`quote`，校验器可检查页号、交集和原句；其他证据格式按合同手工核验。对同页相邻单元格，单纯相交不足以证明归属，按表头裁切原图对照。最终引用的附属文件须位于输出目录并可实际打开。
+## 3. 核对原页并输出
 
-区分原文未报告、材料缺失、字迹不清、两处冲突和工具失败。冲突列出双方来源；保留已确认部分并报告下一处可人工复核的位置。按合同设置成功、部分完成、无法判断或拒答及原因，记录本次采用的回退和修订。若只缺可选的图像核查，结合实际任务判断整体状态。运行预算为 900 秒和 64 次模型请求，优先完成关键问题，留时间复查与写盘。
+```sh
+"$PY" -B "$S/scripts/evidence.py" crop "$PDF" 2 --bbox 50 90 455 216 --out /app/work/source.png
+"$PY" -B "$S/scripts/evidence.py" check /input/case.json /app/output/result.json --index "$P"
+```
 
-安装依赖、可重复的本地示例和接口见 [使用说明](USAGE.md)。
+示例坐标和表名仅用于解释接口。按当前案例合同填写答案和证据。若合同允许，使用 `block_id`、从 1 起的 PDF 页序 `page`、`bbox` 和短引 `quote`。`cell` 返回的 `block_id` 可定位到单元格并校验原值。印刷页码和页面标签由 `pages` 单独列出。索引坐标系为左上角 PDF 点，PyMuPDF 使用未旋转的裁切页。按任务要求报告未报告、材料缺失、字迹不清、冲突或工具失败，并为部分结果列出可接续的位置。
+
+脚本负责索引和校验。Agent 负责证据选择、合同适配与最终 `result.json`。在 900 秒和 64 次模型请求内先完成关键问题。示例、工具回退与局限见[使用说明](USAGE.md)。

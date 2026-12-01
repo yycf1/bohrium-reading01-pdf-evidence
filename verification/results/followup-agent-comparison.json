@@ -1,0 +1,371 @@
+{
+  "scope": "The matched local Codex CLI pairs used the same case files, prompt, sandbox mode and default CLI model configuration within each pair. Elapsed time includes model and local tool calls. Small development sample.",
+  "comparison": {
+    "bert": [
+      {
+        "run": "next-agent-bert-batch",
+        "complete": true,
+        "baseline": {
+          "elapsed_s": 219.09,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 460224,
+            "cached_input_tokens": 384512,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5661,
+            "reasoning_output_tokens": 1470
+          },
+          "reason": null,
+          "command_events": 11,
+          "correct": 27,
+          "total": 27,
+          "evidence_inside_original": [
+            29,
+            29
+          ],
+          "answer_status": "success"
+        },
+        "skill": {
+          "elapsed_s": 278.03,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 726431,
+            "cached_input_tokens": 677632,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 6295,
+            "reasoning_output_tokens": 1365
+          },
+          "reason": null,
+          "command_events": 26,
+          "correct": 27,
+          "total": 27,
+          "evidence_inside_original": [
+            29,
+            29
+          ],
+          "answer_status": "success"
+        }
+      },
+      {
+        "run": "next-agent-bert-batch-pair2",
+        "complete": true,
+        "baseline": {
+          "elapsed_s": 189.06,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 307480,
+            "cached_input_tokens": 269824,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 5603,
+            "reasoning_output_tokens": 1774
+          },
+          "reason": null,
+          "command_events": 9,
+          "correct": 27,
+          "total": 27,
+          "evidence_inside_original": [
+            29,
+            29
+          ],
+          "answer_status": "success"
+        },
+        "skill": {
+          "elapsed_s": 239.89,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 802785,
+            "cached_input_tokens": 738048,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 6239,
+            "reasoning_output_tokens": 1264
+          },
+          "reason": null,
+          "command_events": 24,
+          "correct": 27,
+          "total": 27,
+          "evidence_inside_original": [
+            29,
+            29
+          ],
+          "answer_status": "success"
+        }
+      }
+    ],
+    "nature": [
+      {
+        "run": "next-agent-nature-pair1",
+        "complete": true,
+        "baseline": {
+          "elapsed_s": 169.17,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 368075,
+            "cached_input_tokens": 338560,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3173,
+            "reasoning_output_tokens": 812
+          },
+          "reason": null,
+          "command_events": 10,
+          "correct": 2,
+          "total": 2,
+          "checks": {
+            "heading_order": true,
+            "caption_title": true
+          },
+          "evidence_regions_covered": 4,
+          "evidence_regions_total": 4,
+          "status": "complete"
+        },
+        "skill": {
+          "elapsed_s": 180.12,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 483839,
+            "cached_input_tokens": 456064,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2676,
+            "reasoning_output_tokens": 479
+          },
+          "reason": null,
+          "command_events": 12,
+          "correct": 2,
+          "total": 2,
+          "checks": {
+            "heading_order": true,
+            "caption_title": true
+          },
+          "evidence_regions_covered": 4,
+          "evidence_regions_total": 4,
+          "status": "success"
+        }
+      },
+      {
+        "run": "next-agent-nature-pair2",
+        "complete": true,
+        "baseline": {
+          "elapsed_s": 123.87,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 275252,
+            "cached_input_tokens": 237952,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2198,
+            "reasoning_output_tokens": 581
+          },
+          "reason": null,
+          "command_events": 8,
+          "correct": 2,
+          "total": 2,
+          "checks": {
+            "heading_order": true,
+            "caption_title": true
+          },
+          "evidence_regions_covered": 4,
+          "evidence_regions_total": 4,
+          "status": "complete"
+        },
+        "skill": {
+          "elapsed_s": 144.31,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 326521,
+            "cached_input_tokens": 299648,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2224,
+            "reasoning_output_tokens": 235
+          },
+          "reason": null,
+          "command_events": 16,
+          "correct": 2,
+          "total": 2,
+          "checks": {
+            "heading_order": true,
+            "caption_title": true
+          },
+          "evidence_regions_covered": 4,
+          "evidence_regions_total": 4,
+          "status": "success"
+        }
+      }
+    ],
+    "attention": [
+      {
+        "run": "next-agent-attention-pair1",
+        "complete": true,
+        "baseline": {
+          "elapsed_s": 141.71,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 252285,
+            "cached_input_tokens": 221568,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2676,
+            "reasoning_output_tokens": 855
+          },
+          "reason": null,
+          "command_events": 10,
+          "correct": 3,
+          "total": 3,
+          "checks": {
+            "page_4_labels": true,
+            "page_5_labels": true,
+            "dot_product": true
+          },
+          "evidence_regions_covered": 3,
+          "evidence_regions_total": 3,
+          "status": "verified"
+        },
+        "skill": {
+          "elapsed_s": 194.32,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 540079,
+            "cached_input_tokens": 489088,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3009,
+            "reasoning_output_tokens": 609
+          },
+          "reason": null,
+          "command_events": 17,
+          "correct": 3,
+          "total": 3,
+          "checks": {
+            "page_4_labels": true,
+            "page_5_labels": true,
+            "dot_product": true
+          },
+          "evidence_regions_covered": 3,
+          "evidence_regions_total": 3,
+          "status": "success"
+        }
+      },
+      {
+        "run": "next-agent-attention-pair2",
+        "complete": true,
+        "baseline": {
+          "elapsed_s": 135.86,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 274484,
+            "cached_input_tokens": 234880,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2808,
+            "reasoning_output_tokens": 534
+          },
+          "reason": null,
+          "command_events": 10,
+          "correct": 3,
+          "total": 3,
+          "checks": {
+            "page_4_labels": true,
+            "page_5_labels": true,
+            "dot_product": true
+          },
+          "evidence_regions_covered": 3,
+          "evidence_regions_total": 3,
+          "status": "complete"
+        },
+        "skill": {
+          "elapsed_s": 143.94,
+          "exit_code": 0,
+          "finished": true,
+          "termination": "turn.completed",
+          "usage": {
+            "input_tokens": 306808,
+            "cached_input_tokens": 273920,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2341,
+            "reasoning_output_tokens": 567
+          },
+          "reason": null,
+          "command_events": 11,
+          "correct": 3,
+          "total": 3,
+          "checks": {
+            "page_4_labels": true,
+            "page_5_labels": true,
+            "dot_product": true
+          },
+          "evidence_regions_covered": 3,
+          "evidence_regions_total": 3,
+          "status": "success"
+        }
+      }
+    ]
+  },
+  "pre_batch_bert_pilot": {
+    "run": "next-agent-bert-pair1",
+    "complete": true,
+    "baseline": {
+      "elapsed_s": 219.03,
+      "exit_code": 0,
+      "finished": true,
+      "termination": "turn.completed",
+      "usage": {
+        "input_tokens": 410188,
+        "cached_input_tokens": 364800,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 5992,
+        "reasoning_output_tokens": 1745
+      },
+      "reason": null,
+      "command_events": 15,
+      "correct": 27,
+      "total": 27,
+      "evidence_inside_original": [
+        29,
+        29
+      ],
+      "answer_status": "success"
+    },
+    "skill": {
+      "elapsed_s": 463.64,
+      "exit_code": 0,
+      "finished": true,
+      "termination": "turn.completed",
+      "usage": {
+        "input_tokens": 730142,
+        "cached_input_tokens": 662272,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 8426,
+        "reasoning_output_tokens": 1428
+      },
+      "reason": null,
+      "command_events": 27,
+      "correct": 27,
+      "total": 27,
+      "evidence_inside_original": [
+        29,
+        29
+      ],
+      "answer_status": "success"
+    }
+  },
+  "completed_pairs": 6,
+  "requested_pairs": 6,
+  "skill_slower_pairs": 6,
+  "efficiency_gain_verified": false
+}

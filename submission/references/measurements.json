@@ -1,0 +1,783 @@
+{
+  "scope": "Local development benchmarks with existing manual annotations, independent synthetic regression checks, and matched local Agent runs. Papers were available during development. Official cases were not run.",
+  "cell_metric": "Longest common subsequence of normalized nonempty entries per annotated data column. Header paths are tested separately. Reports extra cells on labeled pages.",
+  "reading_order_metric": "Concordant pairs among the aligned reference lines of this benchmark.",
+  "software": {
+    "pymupdf": "1.28.2",
+    "tesseract": "5.5.5, eng"
+  },
+  "papers": {
+    "bert": {
+      "source": "https://aclanthology.org/N19-1423/",
+      "pages_indexed": 16,
+      "status": "success",
+      "index_seconds_including_process_launch": 13.87,
+      "legacy_largest_page_kib_rounded_down": 428,
+      "largest_light_page_bytes": 14635,
+      "query_output_bytes": {
+        "outline": 4489,
+        "outline_all_pages": 7870,
+        "find": 6514,
+        "find_caption": 3626,
+        "tables": 3749,
+        "pages": 1113,
+        "block_spans": 554
+      },
+      "table_regions": {
+        "found": 6,
+        "gold_tables": 6,
+        "false_tables": 0,
+        "candidates": 0,
+        "shape_ok": 6
+      },
+      "caption_labels": [
+        5,
+        5
+      ],
+      "numbered_headings": [
+        28,
+        29
+      ],
+      "running_headers": [
+        0,
+        16
+      ],
+      "reading_order": {
+        "skill": {
+          "concordant": 64563,
+          "pairs": 64571,
+          "percent": 100.0
+        },
+        "row": {
+          "concordant": 64563,
+          "pairs": 64571,
+          "percent": 100.0
+        },
+        "natural": {
+          "concordant": 64561,
+          "pairs": 64571,
+          "percent": 100.0
+        },
+        "sort": {
+          "concordant": 49873,
+          "pairs": 64571,
+          "percent": 77.2
+        },
+        "poppler": {
+          "concordant": 62556,
+          "pairs": 64571,
+          "percent": 96.9
+        },
+        "ysort": {
+          "concordant": 48915,
+          "pairs": 64571,
+          "percent": 75.8
+        }
+      },
+      "table_cells": [
+        224,
+        224
+      ],
+      "extra_cells": 0,
+      "header_paths": [
+        32,
+        32
+      ],
+      "pymupdf_table_baselines": {
+        "lines_strict": [
+          0,
+          224
+        ],
+        "lines": [
+          0,
+          224
+        ],
+        "text": [
+          11,
+          224
+        ]
+      },
+      "full_formula_samples": [
+        10,
+        10
+      ],
+      "table_cells_at_annotated_row_column": [
+        224,
+        224
+      ],
+      "prior_table_cells_at_annotated_row_column": [
+        224,
+        224
+      ],
+      "per_table_shapes": {
+        "Table 1": [
+          7,
+          10
+        ],
+        "Table 2": [
+          15,
+          5
+        ],
+        "Table 3": [
+          11,
+          5
+        ],
+        "Table 4": [
+          8,
+          3
+        ],
+        "Table 5": [
+          6,
+          6
+        ],
+        "Table 7": [
+          14,
+          3
+        ]
+      }
+    },
+    "attention": {
+      "source": "https://arxiv.org/abs/1706.03762",
+      "pages_indexed": 15,
+      "status": "partial",
+      "index_seconds_including_process_launch": 13.94,
+      "legacy_largest_page_kib_rounded_down": 162,
+      "largest_light_page_bytes": 8717,
+      "query_output_bytes": {
+        "outline": 2954,
+        "outline_all_pages": 7860,
+        "find": 4834,
+        "find_caption": 2503,
+        "tables": 2052,
+        "pages": 753,
+        "block_spans": 1387
+      },
+      "table_regions": {
+        "found": 4,
+        "gold_tables": 4,
+        "false_tables": 0,
+        "candidates": 0,
+        "shape_ok": 4
+      },
+      "caption_labels": [
+        5,
+        5
+      ],
+      "numbered_headings": [
+        22,
+        22
+      ],
+      "running_headers": [
+        0,
+        15
+      ],
+      "reading_order": {
+        "skill": {
+          "concordant": 14067,
+          "pairs": 14269,
+          "percent": 98.6
+        },
+        "row": {
+          "concordant": 14067,
+          "pairs": 14269,
+          "percent": 98.6
+        },
+        "natural": {
+          "concordant": 14133,
+          "pairs": 14269,
+          "percent": 99.0
+        },
+        "sort": {
+          "concordant": 14151,
+          "pairs": 14269,
+          "percent": 99.2
+        },
+        "poppler": {
+          "concordant": 13660,
+          "pairs": 14269,
+          "percent": 95.7
+        },
+        "ysort": {
+          "concordant": 14162,
+          "pairs": 14269,
+          "percent": 99.3
+        }
+      },
+      "table_cells": [
+        196,
+        196
+      ],
+      "extra_cells": 0,
+      "header_paths": [
+        25,
+        25
+      ],
+      "pymupdf_table_baselines": {
+        "lines_strict": [
+          14,
+          196
+        ],
+        "lines": [
+          14,
+          196
+        ],
+        "text": [
+          9,
+          196
+        ]
+      },
+      "full_formula_samples": [
+        10,
+        10
+      ],
+      "table_cells_at_annotated_row_column": [
+        196,
+        196
+      ],
+      "prior_table_cells_at_annotated_row_column": [
+        117,
+        196
+      ],
+      "per_table_shapes": {
+        "Table 1": [
+          5,
+          4
+        ],
+        "Table 2": [
+          12,
+          5
+        ],
+        "Table 3": [
+          21,
+          13
+        ],
+        "Table 4": [
+          13,
+          3
+        ]
+      }
+    },
+    "natcomm": {
+      "source": "https://doi.org/10.1038/s41467-022-32483-x",
+      "pages_indexed": 10,
+      "status": "partial",
+      "index_seconds_including_process_launch": 23.56,
+      "legacy_largest_page_kib_rounded_down": 366,
+      "largest_light_page_bytes": 18226,
+      "query_output_bytes": {
+        "outline": 2339,
+        "outline_all_pages": 7888,
+        "find": 6313,
+        "find_caption": 4123,
+        "tables": 15,
+        "pages": 887,
+        "block_spans": 147
+      },
+      "table_regions": {
+        "gold_tables": 0,
+        "false_tables": 0,
+        "candidates": 0
+      },
+      "caption_labels": [
+        9,
+        9
+      ],
+      "numbered_headings": [
+        0,
+        0
+      ],
+      "running_headers": [
+        9,
+        10
+      ],
+      "reading_order": {
+        "skill": {
+          "concordant": 136,
+          "pairs": 136,
+          "percent": 100.0
+        },
+        "row": {
+          "concordant": 136,
+          "pairs": 136,
+          "percent": 100.0
+        },
+        "natural": {
+          "concordant": 136,
+          "pairs": 136,
+          "percent": 100.0
+        },
+        "sort": {
+          "concordant": 136,
+          "pairs": 136,
+          "percent": 100.0
+        },
+        "poppler": {
+          "concordant": 136,
+          "pairs": 136,
+          "percent": 100.0
+        },
+        "ysort": {
+          "concordant": 136,
+          "pairs": 136,
+          "percent": 100.0
+        }
+      }
+    }
+  },
+  "bert_light_index_determinism": {
+    "runs": 3,
+    "identical": 1,
+    "pages": 16
+  },
+  "agent_level_efficiency_retested": true,
+  "generated_checks": {
+    "native_order_3_runs": [
+      [
+        66,
+        66
+      ],
+      [
+        66,
+        66
+      ],
+      [
+        66,
+        66
+      ]
+    ],
+    "grid_cells_with_crop": [
+      9,
+      9
+    ],
+    "body_quotes_with_crop": [
+      12,
+      12
+    ],
+    "isolated_cell_quote_check": true,
+    "cross_page_table": {
+      "label": "Table 1",
+      "rows_after_merge": 9,
+      "segments": 1,
+      "continuation_header_inherited": false,
+      "row_offset_first_cell": 9
+    },
+    "owner_password_only_opens": true,
+    "user_password_reported": true,
+    "scanned_page_without_ocr": "needs_ocr reported",
+    "page_numbers_out_of_order": "reported, not renumbered",
+    "chinese_page": {
+      "caption_labels": [
+        "Table 1",
+        "Figure 1"
+      ],
+      "table_cells": 9
+    },
+    "vertical_text_reported": true,
+    "ocr": {
+      "mixed_page": true,
+      "scanned_page": true,
+      "image_table_candidate": true
+    },
+    "poppler_order": [
+      66,
+      66
+    ],
+    "independent_spanning_table_and_formula_geometry": true,
+    "multiple_rows_one_call": true
+  },
+  "table_position_metric": "Normalized nonempty annotated data cells matched at the same logical row and column, with header depth accounted for.",
+  "formula_revision": "BERT indexed both wrapped fragments already; score now honors its two subregions. The two Attention inline formulas were corrected in extraction.",
+  "batch_query": {
+    "separate": {
+      "commands": 3,
+      "duration_s": [
+        1.668,
+        2.3244,
+        2.8565
+      ],
+      "median_s": 2.3244,
+      "cells": 15
+    },
+    "batch": {
+      "commands": 1,
+      "duration_s": [
+        1.1747,
+        0.6791,
+        0.8839
+      ],
+      "median_s": 0.8839,
+      "cells": 15
+    }
+  },
+  "agent_comparison": {
+    "scope": "The matched local Codex CLI pairs used the same case files, prompt, sandbox mode and default CLI model configuration within each pair. Elapsed time includes model and local tool calls. Small development sample.",
+    "comparison": {
+      "bert": [
+        {
+          "run": "next-agent-bert-batch",
+          "complete": true,
+          "baseline": {
+            "elapsed_s": 219.09,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 460224,
+              "cached_input_tokens": 384512,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 5661,
+              "reasoning_output_tokens": 1470
+            },
+            "reason": null,
+            "command_events": 11,
+            "correct": 27,
+            "total": 27,
+            "evidence_inside_original": [
+              29,
+              29
+            ],
+            "answer_status": "success"
+          },
+          "skill": {
+            "elapsed_s": 278.03,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 726431,
+              "cached_input_tokens": 677632,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6295,
+              "reasoning_output_tokens": 1365
+            },
+            "reason": null,
+            "command_events": 26,
+            "correct": 27,
+            "total": 27,
+            "evidence_inside_original": [
+              29,
+              29
+            ],
+            "answer_status": "success"
+          }
+        },
+        {
+          "run": "next-agent-bert-batch-pair2",
+          "complete": true,
+          "baseline": {
+            "elapsed_s": 189.06,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 307480,
+              "cached_input_tokens": 269824,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 5603,
+              "reasoning_output_tokens": 1774
+            },
+            "reason": null,
+            "command_events": 9,
+            "correct": 27,
+            "total": 27,
+            "evidence_inside_original": [
+              29,
+              29
+            ],
+            "answer_status": "success"
+          },
+          "skill": {
+            "elapsed_s": 239.89,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 802785,
+              "cached_input_tokens": 738048,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6239,
+              "reasoning_output_tokens": 1264
+            },
+            "reason": null,
+            "command_events": 24,
+            "correct": 27,
+            "total": 27,
+            "evidence_inside_original": [
+              29,
+              29
+            ],
+            "answer_status": "success"
+          }
+        }
+      ],
+      "nature": [
+        {
+          "run": "next-agent-nature-pair1",
+          "complete": true,
+          "baseline": {
+            "elapsed_s": 169.17,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 368075,
+              "cached_input_tokens": 338560,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3173,
+              "reasoning_output_tokens": 812
+            },
+            "reason": null,
+            "command_events": 10,
+            "correct": 2,
+            "total": 2,
+            "checks": {
+              "heading_order": true,
+              "caption_title": true
+            },
+            "evidence_regions_covered": 4,
+            "evidence_regions_total": 4,
+            "status": "complete"
+          },
+          "skill": {
+            "elapsed_s": 180.12,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 483839,
+              "cached_input_tokens": 456064,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2676,
+              "reasoning_output_tokens": 479
+            },
+            "reason": null,
+            "command_events": 12,
+            "correct": 2,
+            "total": 2,
+            "checks": {
+              "heading_order": true,
+              "caption_title": true
+            },
+            "evidence_regions_covered": 4,
+            "evidence_regions_total": 4,
+            "status": "success"
+          }
+        },
+        {
+          "run": "next-agent-nature-pair2",
+          "complete": true,
+          "baseline": {
+            "elapsed_s": 123.87,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 275252,
+              "cached_input_tokens": 237952,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2198,
+              "reasoning_output_tokens": 581
+            },
+            "reason": null,
+            "command_events": 8,
+            "correct": 2,
+            "total": 2,
+            "checks": {
+              "heading_order": true,
+              "caption_title": true
+            },
+            "evidence_regions_covered": 4,
+            "evidence_regions_total": 4,
+            "status": "complete"
+          },
+          "skill": {
+            "elapsed_s": 144.31,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 326521,
+              "cached_input_tokens": 299648,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2224,
+              "reasoning_output_tokens": 235
+            },
+            "reason": null,
+            "command_events": 16,
+            "correct": 2,
+            "total": 2,
+            "checks": {
+              "heading_order": true,
+              "caption_title": true
+            },
+            "evidence_regions_covered": 4,
+            "evidence_regions_total": 4,
+            "status": "success"
+          }
+        }
+      ],
+      "attention": [
+        {
+          "run": "next-agent-attention-pair1",
+          "complete": true,
+          "baseline": {
+            "elapsed_s": 141.71,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 252285,
+              "cached_input_tokens": 221568,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2676,
+              "reasoning_output_tokens": 855
+            },
+            "reason": null,
+            "command_events": 10,
+            "correct": 3,
+            "total": 3,
+            "checks": {
+              "page_4_labels": true,
+              "page_5_labels": true,
+              "dot_product": true
+            },
+            "evidence_regions_covered": 3,
+            "evidence_regions_total": 3,
+            "status": "verified"
+          },
+          "skill": {
+            "elapsed_s": 194.32,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 540079,
+              "cached_input_tokens": 489088,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3009,
+              "reasoning_output_tokens": 609
+            },
+            "reason": null,
+            "command_events": 17,
+            "correct": 3,
+            "total": 3,
+            "checks": {
+              "page_4_labels": true,
+              "page_5_labels": true,
+              "dot_product": true
+            },
+            "evidence_regions_covered": 3,
+            "evidence_regions_total": 3,
+            "status": "success"
+          }
+        },
+        {
+          "run": "next-agent-attention-pair2",
+          "complete": true,
+          "baseline": {
+            "elapsed_s": 135.86,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 274484,
+              "cached_input_tokens": 234880,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2808,
+              "reasoning_output_tokens": 534
+            },
+            "reason": null,
+            "command_events": 10,
+            "correct": 3,
+            "total": 3,
+            "checks": {
+              "page_4_labels": true,
+              "page_5_labels": true,
+              "dot_product": true
+            },
+            "evidence_regions_covered": 3,
+            "evidence_regions_total": 3,
+            "status": "complete"
+          },
+          "skill": {
+            "elapsed_s": 143.94,
+            "exit_code": 0,
+            "finished": true,
+            "termination": "turn.completed",
+            "usage": {
+              "input_tokens": 306808,
+              "cached_input_tokens": 273920,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2341,
+              "reasoning_output_tokens": 567
+            },
+            "reason": null,
+            "command_events": 11,
+            "correct": 3,
+            "total": 3,
+            "checks": {
+              "page_4_labels": true,
+              "page_5_labels": true,
+              "dot_product": true
+            },
+            "evidence_regions_covered": 3,
+            "evidence_regions_total": 3,
+            "status": "success"
+          }
+        }
+      ]
+    },
+    "pre_batch_bert_pilot": {
+      "run": "next-agent-bert-pair1",
+      "complete": true,
+      "baseline": {
+        "elapsed_s": 219.03,
+        "exit_code": 0,
+        "finished": true,
+        "termination": "turn.completed",
+        "usage": {
+          "input_tokens": 410188,
+          "cached_input_tokens": 364800,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 5992,
+          "reasoning_output_tokens": 1745
+        },
+        "reason": null,
+        "command_events": 15,
+        "correct": 27,
+        "total": 27,
+        "evidence_inside_original": [
+          29,
+          29
+        ],
+        "answer_status": "success"
+      },
+      "skill": {
+        "elapsed_s": 463.64,
+        "exit_code": 0,
+        "finished": true,
+        "termination": "turn.completed",
+        "usage": {
+          "input_tokens": 730142,
+          "cached_input_tokens": 662272,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 8426,
+          "reasoning_output_tokens": 1428
+        },
+        "reason": null,
+        "command_events": 27,
+        "correct": 27,
+        "total": 27,
+        "evidence_inside_original": [
+          29,
+          29
+        ],
+        "answer_status": "success"
+      }
+    },
+    "completed_pairs": 6,
+    "requested_pairs": 6,
+    "skill_slower_pairs": 6,
+    "efficiency_gain_verified": false
+  }
+}
