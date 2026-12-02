@@ -10,14 +10,31 @@
 
 ```sh
 python -B examples/make_example.py demo
-python -B scripts/read_pdf.py demo/optics.pdf --out demo/index
-python -B scripts/evidence.py outline demo/index
-python -B scripts/evidence.py find demo/index 'calibration' --kind caption
-python -B scripts/evidence.py cell demo/index --table 1 --row Wet --col Delay
-python -B scripts/evidence.py crop demo/optics.pdf 2 --bbox 50 90 455 216 --out demo/table.png
+# 一条命令:建索引 + 解析任务引用 + 产出证据草稿(核心入口)
+python -B scripts/case_run.py demo/case.json
+# 草稿已写到 /app/output/;本地演示改用 --out demo/out --work demo/work
+python -B scripts/case_run.py demo/case.json --out demo/out --work demo/work
+cat demo/out/result.json demo/out/evidence-draft.json
+python -B scripts/evidence.py check demo/case.json demo/out/result.json --index demo/work/case
+# 按需细查
+python -B scripts/evidence.py outline demo/work/case
+python -B scripts/evidence.py cell demo/work/case --table 1 --row Wet --col Delay
 ```
 
-示例的第 2 页 `Wet` 行 `Delay (ms)` 列返回原文 `7`，并附 PDF 页序、单元格框和 `block_id`。可将 `demo/case.json`、`demo/task.md` 和 `demo/optics.pdf` 交给加载本 Skill 的 Agent。Agent 写出 `demo/result.json` 后运行 `python -B scripts/evidence.py check demo/case.json demo/result.json --index demo/index`。
+示例的第 2 页 `Wet` 行 `Delay (ms)` 列在 `evidence-draft.json` 的 `tables[].cells` 里为 `7`，并附 PDF 页序、单元格框和 `block_id`。`case_run.py` 读取 `case.json` 及同目录 `task.md`（可用 `--task`、`--pdf` 指定其他位置），把任务点名的表格、题注、章节、公式、页句连同坐标写成草稿；已存在 `result.json` 时先备份再覆盖。可将 `demo/case.json`、`demo/task.md` 和 `demo/optics.pdf` 交给加载本 Skill 的 Agent 复现同样流程。
+
+## 查询与回退
+
+| 查询 | 参数与结果 |
+|---|---|
+| `case_run CASE` | 一条命令完成建索引、任务引用解析、`result.json` 草稿与 `evidence-draft.json`。`--pdf`、`--task`、`--out`、`--work`、`--seconds` 可调。 |
+| `outline INDEX` | 浏览文档层次、页数、作者候选和图表入口。`--pages 1,3-5` 返回这些页面的块序，`--kind heading,caption` 筛类型。 |
+| `find INDEX PATTERN` | 正则和 `--kind` 同时给出时取交集。默认最多 30 条，`--case` 开启大小写匹配。 |
+| `block INDEX ID` | 接受完整 ID 或 `7:12`。返回段落、题注、公式线性表示或表格。`--spans` 带字体和字框，`--full` 展开长块。 |
+| `tables INDEX`、`cell INDEX` | 列目录或按 `--table 2 --row "行名" --col Test F1` 取值。重复 `--row` 可批量查询。用 `--at 4 2` 按逻辑行列查。返回的 `block_id` 可作为精确单元格证据。 |
+| `pages INDEX` | 列出 PDF 页序、页面标签、印刷页码及检测到的编号问题。 |
+| `crop PDF N --out IMAGE` | 渲染原页。用 `--bbox` 或 `--index INDEX --block ID` 裁图；`--index INDEX --order` 叠加读序。`--rotate 90` 或 `270` 核对侧排文字。 |
+| `check CASE RESULT --index INDEX` | 校验合同必填项与证据可定位性。允许空白、拉丁连字和原文行尾断词的差别。相邻单元格仍须查看行、列归属。 |
 
 ## 查询与回退
 
