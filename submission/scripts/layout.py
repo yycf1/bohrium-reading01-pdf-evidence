@@ -111,7 +111,14 @@ def body_size(lines, regions, height, fallback=None):
             continue
         counter[round(n["size"], 1)] += len(n["text"].strip())
     if sum(counter.values()) >= 300:
-        return max(counter, key=lambda k: (counter[k], k))
+        page_body = max(counter, key=lambda k: (counter[k], k))
+        # A reference list page is mostly small reference entries; its char-weighted "body" drops below
+        # the real body of the document and every concluding paragraph line then looks like a heading.
+        # When the document-wide body is known and this page's dominant size is 15%+ smaller, keep the
+        # document body: references are the exception, not the body.
+        if fallback and page_body < .85*fallback:
+            return fallback
+        return page_body
     return fallback or (median([n["size"] for n in lines]) if lines else 10)
 
 
@@ -234,7 +241,11 @@ def type_lines(visible, tables, body, height, bars, width=0):
                 n["kind"] = previous["kind"]
         starts = n["first"] or not n["own_face"] and (previous is None or not (previous["bold"] or previous["own_face"]))
         narrow = n["bbox"][2]-n["bbox"][0] < widest.get((n["bbox"][0] > width*.5), width) * .85
-        if (n["kind"] == "text" and (n["bold"] or n["own_face"]) and starts and (len(n["text"].strip()) < 60 or narrow)
+        # A heading face must stand out: bold, or clearly larger than body. Word-processed CJK documents
+        # set every line as its own PDF block (own_face always true), so own_face alone is not evidence of
+        # a heading; without this guard every short line that does not end a sentence becomes a candidate.
+        standout = n["bold"] or n["size"] > 1.08*body
+        if (n["kind"] == "text" and standout and (n["own_face"] or n["bold"]) and starts and (len(n["text"].strip()) < 60 or narrow)
                 and not n["text"].strip().endswith(SENTENCE_END) and n["size"] >= .95*body):
             n["kind"] = "heading_candidate"  # a line set in a heading face that starts a block, also mid-column
     for n in ordered:

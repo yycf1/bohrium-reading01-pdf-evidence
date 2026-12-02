@@ -66,14 +66,17 @@ def run_in(record, block):
 
 
 def heading_number(title):
-    """(number, depth) for '4.3 SQuAD v2.0' -> ('4.3', 2); 'A.1 Details' -> ('A.1', 2); else None."""
+    """(number, depth) for '4.3 SQuAD v2.0' -> ('4.3', 2); 'A.1 Details' -> ('A.1', 2); else None.
+
+    A trailing period is kept out of the number: appendix headings are printed with one
+    ("B.1 Detailed Descriptions for the GLUE Benchmark Experiments.")."""
     t = title.strip()
     m = NUMBERED.match(t)
     if m and not re.match(r"^\d{3,}", t):
         number = t.split()[0].rstrip(".")
         return number, number.count(".")+1
     m = LETTERED.match(t)
-    if m and len(t) < 80 and not t.endswith((".", ",", ";")) and not re.match(r"^[A-Z]\s+[a-z]", t):
+    if m and len(t) < 80 and not t.endswith((",", ";")) and not re.match(r"^[A-Z]\s+[a-z]", t):
         number = t.split()[0].rstrip(".")
         return number, number.count(".")+1
     return None
@@ -117,6 +120,14 @@ def candidates(records):
                     else:
                         break
             number = heading_number(title)
+            # CJK body paragraphs misread as headings: enumeration conclusions ("(2) 高分异花岗岩...")
+            # and Word-processed line blocks joined into long "titles". A real Chinese heading is short;
+            # a mostly-CJK candidate that is long, same size as body and not bold is body text.
+            cjk = len(re.findall(r"[\u4e00-\u9fff]", title))
+            if (cjk >= 12 and len(title) >= 26 and cjk/max(1, len(title)) > .5
+                    and not b.get("bold") and not (b.get("size") or 0) > 1.08*(b.get("body") or 10)):
+                skip.add(b["n"])
+                continue
             long_free = number is None and not BACK.match(title) and len(ids) == 1 and len(title) > 55
             if long_free:
                 skip.add(b["n"])

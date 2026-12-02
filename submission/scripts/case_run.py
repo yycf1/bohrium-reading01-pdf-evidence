@@ -194,19 +194,63 @@ def page_sentences(folder, page_number):
     return sentences
 
 
-def equation_evidence(folder, refs):
+def equation_evidence(folder, refs, task=""):
+    """Formulas: those the task numbers ("Equation (2)"), plus formula blocks whose content shares a task
+    keyword when the task asks about formulas by content. Body sentences with an '=' are not formulas."""
     from evidence import page_of
     index = load(folder/"index.json")
     out = []
-    if not refs["equations"]:
-        return out
+    keywords = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", task or "")} - {
+        "paper", "task", "table", "figure", "page", "pages", "result", "results", "field", "fields",
+        "value", "values", "exactly", "printed", "following", "questions", "answer", "evidence"}
     for rec in index["pages"]:
         page = page_of(folder, rec["page"])
         for b in page["blocks"]:
-            if b.get("number") in refs["equations"] and b.get("kind") in ("formula", "equation_number", "text"):
-                out.append({"number": b["number"], "page": rec["page"], "id": b["id"], "bbox": b["bbox"],
-                            "linear": b.get("linear") or b.get("text_linear") or
-                            (b.get("text") or "\n".join(l.get("text", "") for l in b.get("lines", [])))})
+            text = b.get("linear") or b.get("text_linear") or b.get("text") or "\n".join(l.get("text", "") for l in b.get("lines", []))
+            numbered = b.get("number") in refs["equations"]
+            is_formula = b.get("kind") == "formula"
+            content = (bool(keywords) and is_formula and any(k in (text or "").lower() for k in keywords))
+            if not (numbered or content):
+                continue
+            entry = {"page": rec["page"], "id": b["id"], "bbox": b["bbox"], "kind": b["kind"],
+                     "linear": b.get("linear") or b.get("text_linear") or text}
+            if b.get("number"):
+                entry["number"] = b["number"]
+            entry["match"] = "numbered_in_task" if numbered else "formula_with_task_keyword"
+            out.append(entry)
+    return out
+
+
+def front_matter_evidence(folder):
+    """Title, authors, affiliations, abstract and the references entry from the outline, with blocks."""
+    from evidence import page_of
+    index = load(folder/"index.json")
+    o = index.get("outline") or {}
+    front = o.get("title") or {}
+    out = {"confidence": front.get("confidence", "heuristic")}
+    page = page_of(folder, 1)
+    for key in ("title",):
+        item = front.get(key) or {}
+        if item.get("text"):
+            block = next((b for b in page["blocks"] if b["id"] == item.get("blocks")), None) if isinstance(item.get("blocks"), str) else None
+            out[key] = {"text": item.get("text"), "blocks": item.get("blocks"),
+                        **({"page": 1, "bbox": block["bbox"]} if block else {})}
+    out["authors"] = [{"text": a.get("text"), "blocks": a.get("blocks")} for a in front.get("authors", [])][:12]
+    out["affiliations"] = [{"text": a.get("text"), "blocks": a.get("blocks")} for a in front.get("affiliations", [])][:12]
+    abstract = o.get("abstract") or {}
+    if abstract.get("block"):
+        p = abstract.get("page", 1)
+        ap = page_of(folder, p)
+        b = next((b for b in ap["blocks"] if b["id"] == abstract.get("block")), None)
+        if b:
+            out["abstract"] = {"page": p, "id": b["id"], "bbox": b["bbox"],
+                               "text": b.get("text") or "\n".join(l["text"] for l in b.get("lines", []))}
+    refs_entry = o.get("references") or {}
+    if refs_entry.get("block"):
+        out["references_entry"] = refs_entry
+    undet = front.get("undetermined") or []
+    if undet:
+        out["undetermined"] = undet
     return out
 
 
@@ -237,10 +281,11 @@ def draft(case, task, folder, refs, pdf_name, seconds):
     draft_payload = {
         "contract": required,
         "task_refs": {k: (v if not isinstance(v, set) else sorted(v)) for k, v in refs.items() if v},
+        "front_matter": front_matter_evidence(folder),
         "tables": tables,
         "figures": figures,
         "sections": section_evidence(folder, refs),
-        "equations": equation_evidence(folder, refs),
+        "equations": equation_evidence(folder, refs, task),
         "index": {"status": index_status(folder), "pages": index_pages(folder)},
     }
     if refs["pages"]:
@@ -270,28 +315,56 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("case", type=Path, help="path to case.json")
-    p.add_argument("--pdf", type=Path, help="the case PDF; default: the only .pdf next to case.json")
+    p.add_argument("--pdf", type=Path, help="focus this one PDF; default: the PDF the task names, and with several PDFs all of them are indexed")
     p.add_argument("--task", type=Path, help="task.md next to case.json by default")
     p.add_argument("--out", type=Path, default=Path("/app/output"), help="result.json directory")
     p.add_argument("--work", type=Path, default=Path("/app/work"), help="index directory")
-    p.add_argument("--seconds", type=float, default=600)
+    p.add_argument("--seconds", type=float, default=600, help="soft seconds for all indexing together")
     args = p.parse_args()
     case = load(args.case)
-    pdf = args.pdf or named_pdf(args.case.parent, task_text(args.task or args.case.parent/"task.md"))
-    if pdf is None:
-        raise SystemExit("no PDF next to case.json; pass --pdf")
     task = task_text(args.task or args.case.parent/"task.md")
+    task_for_pick = task_text(args.task or args.case.parent/"task.md")
+    primary = named_pdf(args.case.parent, task_for_pick)
+    pdfs = [args.pdf] if args.pdf else ([primary] if primary else [])
+    remaining = sorted(set(args.case.parent.glob("*.pdf")) - set(pdfs))
+    if not args.pdf and remaining:
+        pdfs = pdfs + remaining  # several PDFs: the named one first, then the rest, each indexed apart
+    if not pdfs:
+        raise SystemExit("no PDF next to case.json; pass --pdf")
     refs = reference_blocks(task)
-    folder = args.work/ "case"
     sys.path.insert(0, str(Path(__file__).parent))
     t0 = time.monotonic()
-    class A:
-        pass
-    a = A()
-    a.pdf, a.out, a.pages, a.backend, a.ocr_lang, a.no_ocr, a.no_columns, a.no_tables, a.seconds = (
-        pdf, folder, None, "auto", None, False, False, False, min(args.seconds, 600))
-    rc = read_pdf.extract(a)
-    result, draft_payload = draft(case, task, folder, refs, pdf.name, args.seconds)
+    # the agent owns the case's 900 s; indexing gets what is left of --seconds, primary PDF favoured
+    budget = max(60.0, min(args.seconds, 600.0))
+    folders = {}
+    codes = []
+    for i, pdf in enumerate(pdfs):
+        folder = args.work / ("doc-%s" % re.sub(r"[^\w\-]", "_", pdf.stem) if len(pdfs) > 1 else "case")
+        class A:
+            pass
+        a = A()
+        share = budget * (0.5 if len(pdfs) > 1 else 1.0) if i == 0 else budget * 0.5 / (len(pdfs)-1)
+        a.pdf, a.out, a.pages, a.backend, a.ocr_lang, a.no_ocr, a.no_columns, a.no_tables, a.seconds = (
+            pdf, folder, None, "auto", None, False, False, False, max(30.0, share))
+        codes.append(read_pdf.extract(a))
+        folders[pdf.name] = (pdf, folder)
+    rc = max(codes) if codes else 0
+    pdf, folder = folders[pdfs[0].name]
+    result, draft_payload = draft(case, task, folder, refs, pdfs[0].name, args.seconds)
+    if len(pdfs) > 1:
+        # every PDF gets its own evidence section: objects the task names may sit in any of them
+        multi = []
+        for name, (p, f) in folders.items():
+            entry = {"file": name, "index": {"status": index_status(f), "pages": index_pages(f)}}
+            _, per_pdf = draft({"case_id": case.get("case_id"), "output_contract": {}}, task, f, refs, name, args.seconds)
+            entry.update({k: v for k, v in per_pdf.items() if k in ("front_matter", "tables", "figures", "sections", "equations")})
+            multi.append(entry)
+        draft_payload["documents"] = multi
+        draft_payload["task_refs"] = {k: (v if not isinstance(v, set) else sorted(v)) for k, v in refs.items() if v}
+        draft_payload["tables"] = []  # per-PDF tables live under documents[]; the top level would duplicate
+        draft_payload["figures"] = []
+        draft_payload["sections"] = []
+        draft_payload["equations"] = []
     args.out.mkdir(parents=True, exist_ok=True)
     out_file = args.out/"result.json"
     if out_file.exists():
@@ -303,8 +376,10 @@ def main():
     draft_file.write_text(json.dumps(draft_payload, ensure_ascii=False, indent=1), encoding="utf-8")
     result["_draft_file"] = draft_file.name
     out_file.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    summary = {"case_id": result.get("case_id"), "index_status": index_status(folder), "pages": index_pages(folder),
-               "pdf": str(pdf), "tables": len(draft_payload["tables"]), "figures": len(draft_payload["figures"]),
+    summary = {"case_id": result.get("case_id"), "pdfs": [str(x) for x in pdfs],
+               "index_status": index_status(folder), "pages": index_pages(folder),
+               "tables": len(draft_payload["tables"]), "figures": len(draft_payload["figures"]),
+               "front_matter": "yes" if draft_payload.get("front_matter", {}).get("title") else "partial",
                "sections": len(draft_payload.get("sections", [])), "equations": len(draft_payload.get("equations", [])),
                "sources_prefilled": len(result["sources"]), "required_fields": draft_payload["contract"],
                "index_seconds": round(time.monotonic()-t0, 1), "result": str(out_file),

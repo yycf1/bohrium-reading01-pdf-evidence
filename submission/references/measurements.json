@@ -1048,5 +1048,66 @@
   "command_delta": "+3",
   "elapsed_delta_s": 122,
   "honesty": "skill run is still slower in wall time on this single pair; quality is strictly better (0 errors, every quote machine-verified). Single pair, small sample; v1.1.0 6-pair comparison (skill slower 6/6) is kept below unchanged."
+ },
+ "v121_fixes": {
+  "date": "2026-12-02",
+  "chinese_paper_sections": {
+   "paper": "granite (Chinese geoscience review, 21 pages)",
+   "before": {
+    "sections": 35,
+    "false_unnumbered": 21
+   },
+   "after": {
+    "sections": 15,
+    "unnumbered": [
+     "参考文献 (references)"
+    ],
+    "false": 0
+   },
+   "root_causes": [
+    "Word-processed CJK: every line is its own PDF block, so own-face alone no longer marks a heading (needs bold or 1.08x size)",
+    "reference-list pages: char-weighted body size dropped to the reference font, promoting body lines to candidates; page body now falls back to the document body"
+   ]
+  },
+  "bert_appendix_headings": {
+   "before": "numbered headings 28/29 (B.1 lost: its printed title ends with a period)",
+   "after": "29/29 by accepting a trailing period on lettered headings"
+  },
+  "equation_evidence": "case_run now includes formula blocks by task keyword (Attention: 3 formulas incl. softmax((QK^{T})/(√d_{k}))V), not only numbered Equation (N) refs",
+  "front_matter": "case_run draft now carries title/authors/affiliations/abstract/references entry with block ids (BERT: 4 authors, abstract p1, refs p10)",
+  "multi_pdf": "all PDFs next to case.json are indexed apart; per-document evidence under documents[]",
+  "regression": {
+   "bert": {
+    "cells": [
+     224,
+     224
+    ],
+    "false_tables": 0,
+    "headings": [
+     29,
+     29
+    ],
+    "formulas": [
+     10,
+     10
+    ]
+   },
+   "attention": {
+    "cells": [
+     196,
+     196
+    ],
+    "false_tables": 0,
+    "headings": [
+     22,
+     22
+    ],
+    "formulas": [
+     10,
+     10
+    ]
+   },
+   "determinism_runs_identical": 1
+  }
  }
 }
