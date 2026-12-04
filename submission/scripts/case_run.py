@@ -1,17 +1,24 @@
-"""One command for a whole case: index the PDF, read the task, prefill a result.json draft with evidence.
+"""One command for a whole case: index the PDF, export the document, prefill the output contract.
 
-The agent stays in charge of judgement: this script never invents an answer, it puts the objects the
-task text refers to (sections, tables, cells, captions, formula numbers, page sentences) next to their
-page, bbox and block id, so that filling the output contract is verification work instead of discovery.
+The agent stays in charge of judgement: this script never invents an answer. It puts every object
+the contract asks about (sections, tables, cells, captions, formulas, references, body text) next to
+its page, bbox and block id, so filling the contract is verification work instead of discovery.
+Fields no channel can fill land in worklist.md with candidate blocks; `--commit` merges the agent's
+answers and runs strict verification — a value without an anchor is an error, never a silent skip.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
 import time
 from pathlib import Path
 
+import contract
+import document as document_mod
 import read_pdf
+import runtime
+from read_pdf import write_json
 from textnorm import expand
 
 TABLE_REF = re.compile(r"\b[\"'“]?(Table|Figure|Fig\.?|图|表)\s*(S?\d+[:\w]*)[\"'”]?", re.I)
@@ -27,23 +34,6 @@ def load(path):
 
 def task_text(path):
     return Path(path).read_text(encoding="utf-8-sig") if path and Path(path).is_file() else ""
-
-
-def named_pdf(directory, task):
-    """The PDF the task text names; with several PDFs the alphabetically first is a bad guess."""
-    pdfs = sorted(directory.glob("*.pdf"))
-    if not pdfs:
-        return None
-    stem = None
-    for word in re.findall(r"[\w.\-]+\.pdf", task or "", re.I):
-        match = next((p for p in pdfs if p.name.lower() == word.lower()), None)
-        if match:
-            return match
-    for word in re.findall(r"[`\"]([\w.\- ]+)[`\"]", task or ""):
-        match = next((p for p in pdfs if p.stem.lower() == word.strip().lower()), None)
-        if match:
-            return match
-    return pdfs[0] if len(pdfs) == 1 else pdfs[0]
 
 
 def reference_blocks(text):
@@ -254,46 +244,21 @@ def front_matter_evidence(folder):
     return out
 
 
-def draft(case, task, folder, refs, pdf_name, seconds):
-    required = []
-    contract = case.get("output_contract") or {}
-    if isinstance(contract.get("required"), list):
-        required = [f for f in contract["required"] if isinstance(f, str)]
-    sources = []
-    tables = table_evidence(folder, refs)
-    for entry in tables:
-        if entry["caption"]:
-            cap = entry["caption"]
-            sources.append({"field": f"{norm_label(entry['label'])}.caption", "file": pdf_name, "page": cap["page"],
-                            "bbox": cap["bbox"], "quote": " ".join((cap["text"] or "").split())[:120], "block_id": cap["id"]})
-    figures = figure_evidence(folder, refs)
-    for entry in figures:
-        sources.append({"field": f"{norm_label(entry['label'])}.caption", "file": pdf_name, "page": entry["page"],
-                        "bbox": entry["bbox"], "quote": " ".join((entry["text"] or "").split())[:120], "block_id": entry["id"]})
-    result = {
-        "case_id": case.get("case_id"),
-        "sources": sources,
-        "status": "draft",
-        "uncertainty": [],
-        "changes": [f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] evidence draft built by case_run.py; agent must verify "
-                    "each value against the blocks and finalize result.json per output_contract"],
-    }
-    draft_payload = {
-        "contract": required,
-        "task_refs": {k: (v if not isinstance(v, set) else sorted(v)) for k, v in refs.items() if v},
+def evidence_payload(case, task, folder, refs):
+    """Deep-dive companion (evidence-draft.json): task-named objects with full detail."""
+    payload = {
         "front_matter": front_matter_evidence(folder),
-        "tables": tables,
-        "figures": figures,
+        "tables": table_evidence(folder, refs),
+        "figures": figure_evidence(folder, refs),
         "sections": section_evidence(folder, refs),
         "equations": equation_evidence(folder, refs, task),
-        "index": {"status": index_status(folder), "pages": index_pages(folder)},
     }
     if refs["pages"]:
         first = min(refs["pages"])
         sentences = page_sentences(folder, first)
         if sentences:
-            draft_payload["page_sentences"] = sentences
-    return result, draft_payload
+            payload["page_sentences"] = sentences
+    return payload
 
 
 def index_status(folder):
@@ -310,34 +275,217 @@ def index_pages(folder):
         return 0
 
 
+def artifacts_section(out_dir):
+    """Files of substance in the output directory (the envelope and the report itself are excluded)."""
+    rows = []
+    for p in sorted(out_dir.iterdir()):
+        if p.is_file() and p.name not in ("result.json", "REPORT.md"):
+            digest = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+            rows.append({"path": p.name, "bytes": p.stat().st_size, "sha256_16": digest})
+    return rows
+
+
+def assemble(case, task, refs, folders, pdfs, answers, runtime_info, degradations, changes):
+    """Build (result, doc, fields, verify_report) from the index on disk: shared by first run and commit."""
+    import evidence
+    folder = folders[pdfs[0].name][1]
+    pdf_name = pdfs[0].name
+    doc = document_mod.build(folder)
+    fields = contract.contract_fields(case)
+    auto_values, source_list, pending = {}, [], []
+    for f in fields:
+        channel, label = contract.channel_for(f)
+        filled = contract.fill(channel, label, doc, folder, refs, pdf_name, task) if channel else None
+        if filled:
+            value, sources = filled
+            auto_values[f["name"]] = value
+            for s in sources:
+                if s:
+                    s = dict(s, field=f["name"])
+                    source_list.append(s)
+        else:
+            pending.append(f)
+    source_list += caption_sources(doc, pdf_name)
+    answers, answer_sources = normalise_answers(answers, case, folder, pdf_name, fields)
+    source_list += answer_sources
+    complete_anchors(source_list, folder)
+    result = contract.envelope(case, doc, fields, answers, runtime_info, degradations, auto_values,
+                               source_list, changes)
+    if len(pdfs) > 1:
+        result["limitations"].append({"note": f"{len(pdfs)} PDFs indexed; contract answers come from the "
+                                              f"task-named {pdf_name}; per-PDF evidence in evidence-draft.json documents[]"})
+    vr = contract.verify(result, case, [f[1] for f in folders.values()])
+    unanswered = [f["name"] for f in fields if f["name"] not in answers and f["name"] not in auto_values]
+    if vr["errors"]:
+        result["status"] = "partial"
+        result["status_reason"] = f"verification reported {vr['error_count']} error(s); see verification.errors"
+    elif not unanswered and fields:
+        result["status"] = "success"
+        result["status_reason"] = (f"all {len(fields)} contract field(s) filled and machine-verified "
+                                   f"({len(auto_values)} auto, {len(fields)-len(auto_values)} agent)")
+    else:
+        result["status"] = "partial"
+        result["status_reason"] = (f"{len(unanswered)} field(s) pending (worklist.md); "
+                                   f"{len(auto_values)} auto-filled and anchored")
+    result["verification"] = {k: vr[k] for k in ("error_count", "quote_equivalence", "anchored_fields", "contract_fields")}
+    result["verification"]["errors"] = vr["errors"][:12]
+    return result, doc, fields, pending, vr
+
+
+def finalize(out_dir, result, report_builder):
+    """Artifacts first (every payload file exists by now), then the report, then the envelope last —
+    result.json then describes files that are already on disk."""
+    result["artifacts"] = artifacts_section(out_dir)
+    (out_dir/"REPORT.md").write_text(report_builder(result), encoding="utf-8")
+    write_json(out_dir/"result.json", result)
+
+
+def complete_anchors(source_list, folder):
+    """The contract wants page+bbox on every source entry; fill them from the index when the
+    channel did not carry them (headings, formulas, references, agent answers with bare ids)."""
+    import evidence
+    table = {}
+    for rec in evidence.document(folder)["pages"]:
+        page = evidence.page_of(folder, rec["page"])
+        if page:
+            for b in page["blocks"]:
+                table[b["id"]] = (rec["page"], b["bbox"])
+    for s in source_list:
+        bid = (s.get("block_id") or "").split("#")[0]
+        if bid in table:
+            if s.get("page") is None:
+                s["page"] = table[bid][0]
+            if s.get("bbox") is None:
+                s["bbox"] = table[bid][1]
+
+
+def caption_sources(doc, pdf_name):
+    """Task-named captions stay anchored even when no contract field maps to figures."""
+    rows = []
+    for s in doc["sections"]:
+        for it in s["items"]:
+            if it["type"] == "caption" and it.get("label"):
+                rows.append({"field": f"{norm_label(it['label'])}.caption", "file": pdf_name, "page": it["page"],
+                             "bbox": it["bbox"], "block_id": it["block_ids"][0],
+                             "quote": " ".join(it["text"].split())[:120]})
+    return rows
+
+
+def normalise_answers(answers, case, folder, pdf_name, fields):
+    """Agent answers: values by field name; their anchors must be resolvable, so a bare block_id gets
+    its page/bbox filled from the index. Everything else stays as given — the verifier judges it."""
+    import evidence
+    if not answers:
+        return {}, []
+    known = {f["name"] for f in fields}
+    clean = {k: v for k, v in answers.items() if k in known}
+    extras = {k: v for k, v in answers.items() if k in ("uncertainty", "pending_human") and isinstance(v, list)}
+    sources = []
+    anchors = {}
+    for rec in evidence.document(folder)["pages"]:
+        page = evidence.page_of(folder, rec["page"])
+        if page:
+            for b in page["blocks"]:
+                anchors[b["id"]] = (rec["page"], b["bbox"])
+    for s in answers.get("sources", []):
+        if isinstance(s, dict) and s.get("block_id"):
+            page, bbox = anchors.get(s["block_id"], (s.get("page"), s.get("bbox")))
+            entry = dict(s, file=s.get("file") or pdf_name, page=page, bbox=bbox or s.get("bbox"))
+            sources.append(entry)
+    for name, value in clean.items():
+        if not any(s.get("field") == name for s in sources):
+            ids = re.findall(r"[0-9a-f]{10}-p\d+-b\d+(?:#\d+,\d+)?", json.dumps(value))[:10]
+            for bid in ids:
+                page, bbox = anchors.get(bid.split("#")[0], (None, None))
+                sources.append({"field": name, "file": pdf_name, "page": page, "bbox": bbox, "block_id": bid,
+                                "quote": None})
+    merged = dict(clean)
+    for k, v in extras.items():
+        merged[k] = v
+    return merged, sources
+
+
+def build_report(result, doc, fields, pending, runtime_info, out_dir, work_dir, case_path):
+    """REPORT.md, bounded to ~3 KB: what ran, what was found, what still needs a human eye."""
+    prov = result.get("_provenance", {})
+    counts = {"auto": sum(1 for v in prov.values() if v == "auto"),
+              "agent": sum(1 for v in prov.values() if v == "agent"),
+              "pending": sum(1 for v in prov.values() if v == "pending")}
+    cov = doc["coverage"]["chars"]
+    lines = [
+        f"# Case {result.get('case_id')} — run report",
+        f"- status: **{result['status']}** — {result.get('status_reason', '')}",
+        f"- runtime: tier `{runtime_info.get('tier')}`, python {runtime_info.get('python', {}).get('version')}, "
+        f"pymupdf {runtime_info.get('pymupdf_version')}, self_heal {runtime_info.get('self_heal', {}).get('action')}",
+        f"- parse: {doc['meta'].get('pages')} pages, {len(doc['sections'])} sections, "
+        f"{sum(1 for s in doc['sections'] for it in s['items'] if it['type'] == 'table')} tables, "
+        f"{sum(1 for s in doc['sections'] for it in s['items'] if it['type'] == 'formula')} formulas, "
+        f"{len(doc['references'])} reference entries, {len(doc['footnotes'])} footnotes",
+        f"- contract: {counts['auto']} auto-filled, {counts['agent']} agent-answered, {counts['pending']} pending",
+        f"- verification: {result.get('verification', {}).get('error_count', '?')} error(s), "
+        f"{result.get('verification', {}).get('anchored_fields', '?')}/{result.get('verification', {}).get('contract_fields', '?')} fields anchored",
+        f"- coverage self-check: {cov.get('unassigned', 0)}/{cov.get('total', 0)} unassigned characters; "
+        f"{len(doc.get('anomalies', []))} extraction anomalies",
+        f"- degradations: {len(result.get('degradations', []))}",
+    ]
+    if pending:
+        lines.append(f"- pending fields: {', '.join(f['name'] for f in pending)[:200]} → worklist.md")
+    lines += ["", "artifacts: " + ", ".join(a["path"] for a in result.get("artifacts", [])),
+              f"re-verify: python -B evidence.py check {case_path} {out_dir/'result.json'} --index {work_dir}",
+              "", "(auto values are machine-anchored: every block_id/quote was checked against the page index)"]
+    text = "\n".join(lines)
+    if len(text.encode("utf-8")) > 3000:
+        text = text[:2950] + "\n…(truncated)"
+    return text
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("case", type=Path, help="path to case.json")
-    p.add_argument("--pdf", type=Path, help="focus this one PDF; default: the PDF the task names, and with several PDFs all of them are indexed")
+    p.add_argument("--commit", type=Path, nargs="?", const=True, default=None,
+                   metavar="ANSWERS_JSON", help="merge answers and finalize; no file = finalize as-is")
+    p.add_argument("--pdf", type=Path, help="focus this one PDF (default: task-named, then all found)")
     p.add_argument("--task", type=Path, help="task.md next to case.json by default")
     p.add_argument("--out", type=Path, default=Path("/app/output"), help="result.json directory")
     p.add_argument("--work", type=Path, default=Path("/app/work"), help="index directory")
     p.add_argument("--seconds", type=float, default=600, help="soft seconds for all indexing together")
+    p.add_argument("--backend", choices=["auto", "pymupdf", "poppler"], default="auto",
+                   help="force a backend (testing the degraded tier; default auto)")
     args = p.parse_args()
     case = load(args.case)
     task = task_text(args.task or args.case.parent/"task.md")
-    task_for_pick = task_text(args.task or args.case.parent/"task.md")
-    primary = named_pdf(args.case.parent, task_for_pick)
-    pdfs = [args.pdf] if args.pdf else ([primary] if primary else [])
-    remaining = sorted(set(args.case.parent.glob("*.pdf")) - set(pdfs))
-    if not args.pdf and remaining:
-        pdfs = pdfs + remaining  # several PDFs: the named one first, then the rest, each indexed apart
-    if not pdfs:
-        raise SystemExit("no PDF next to case.json; pass --pdf")
     refs = reference_blocks(task)
     sys.path.insert(0, str(Path(__file__).parent))
+
+    heal = runtime.ensure_pymupdf(args.work)
+    runtime_info = runtime.probe(args.work)
+    runtime_info["self_heal"] = heal
+    args.out.mkdir(parents=True, exist_ok=True)
+    args.work.mkdir(parents=True, exist_ok=True)
+
+    marker = args.work/"primary-index.txt"
+    if args.commit is not None and (marker.is_file() or args.work.joinpath("case/index.json").is_file()):
+        return commit(args, case, task, refs, runtime_info)
+
+    disc = runtime.discover_inputs(args.case, task)
+    pdfs = [args.pdf] if args.pdf else [Path(x) for x in disc["pdfs"]]
+    if not pdfs:
+        result = {"case_id": case.get("case_id"), "status": "cannot_determine",
+                  "status_reason": "no PDF found near the case (searched " + ", ".join(disc["roots"]) + ")",
+                  "sources": [], "uncertainty": [], "changes": [], "pending_human": [],
+                  "errors": [{"reason": x} for x in disc["warnings"]] or [{"reason": "no PDF file present"}],
+                  "degradations": [], "runtime": runtime_info, "artifacts": []}
+        write_json(args.out/"result.json", result)
+        print(json.dumps({"status": result["status"], "reason": result["status_reason"],
+                          "warnings": disc["warnings"]}, ensure_ascii=False))
+        return 2
+    if args.pdf:
+        pdfs += [Path(x) for x in disc["pdfs"] if Path(x) != args.pdf]
     t0 = time.monotonic()
-    # the agent owns the case's 900 s; indexing gets what is left of --seconds, primary PDF favoured
     budget = max(60.0, min(args.seconds, 600.0))
-    folders = {}
-    codes = []
+    folders, codes = {}, []
     for i, pdf in enumerate(pdfs):
         folder = args.work / ("doc-%s" % re.sub(r"[^\w\-]", "_", pdf.stem) if len(pdfs) > 1 else "case")
         class A:
@@ -345,49 +493,112 @@ def main():
         a = A()
         share = budget * (0.5 if len(pdfs) > 1 else 1.0) if i == 0 else budget * 0.5 / (len(pdfs)-1)
         a.pdf, a.out, a.pages, a.backend, a.ocr_lang, a.no_ocr, a.no_columns, a.no_tables, a.seconds = (
-            pdf, folder, None, "auto", None, False, False, False, max(30.0, share))
+            pdf, folder, None, args.backend, None, False, False, False, max(30.0, share))
         codes.append(read_pdf.extract(a))
         folders[pdf.name] = (pdf, folder)
     rc = max(codes) if codes else 0
-    pdf, folder = folders[pdfs[0].name]
-    result, draft_payload = draft(case, task, folder, refs, pdfs[0].name, args.seconds)
+    marker.write_text(str(folders[pdfs[0].name][1].name), encoding="utf-8")  # --commit rebuilds from here
+    changes = [f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] indexed {len(pdfs)} PDF(s) in {time.monotonic()-t0:.1f}s "
+               f"(tier {runtime_info['tier']}); contract prefilled by case_run.py; agent verifies and --commits"]
+    degradations = degradations_from(runtime_info, folders)
+    result, doc, fields, pending, vr = assemble(case, task, refs, folders, pdfs, {}, runtime_info,
+                                                degradations, changes)
+    # whole-document exports (the structured deliverable itself, not just evidence for it)
+    for name, (pdf, folder) in folders.items():
+        if folder == folders[pdfs[0].name][1]:
+            write_document(args.out, folder, "document")
+        elif (folder/"index.json").is_file():
+            write_document(args.out, folder, "document-%s" % re.sub(r"[^\w\-]", "_", pdf.stem))
+    draft_payload = evidence_payload(case, task, folders[pdfs[0].name][1], refs)
     if len(pdfs) > 1:
-        # every PDF gets its own evidence section: objects the task names may sit in any of them
         multi = []
-        for name, (p, f) in folders.items():
-            entry = {"file": name, "index": {"status": index_status(f), "pages": index_pages(f)}}
-            _, per_pdf = draft({"case_id": case.get("case_id"), "output_contract": {}}, task, f, refs, name, args.seconds)
-            entry.update({k: v for k, v in per_pdf.items() if k in ("front_matter", "tables", "figures", "sections", "equations")})
+        for name, (pdf, folder) in folders.items():
+            entry = {"file": name, "index": {"status": index_status(folder), "pages": index_pages(folder)}}
+            if (folder/"index.json").is_file():
+                entry.update(evidence_payload(case, task, folder, refs))
             multi.append(entry)
         draft_payload["documents"] = multi
-        draft_payload["task_refs"] = {k: (v if not isinstance(v, set) else sorted(v)) for k, v in refs.items() if v}
-        draft_payload["tables"] = []  # per-PDF tables live under documents[]; the top level would duplicate
-        draft_payload["figures"] = []
-        draft_payload["sections"] = []
-        draft_payload["equations"] = []
-    args.out.mkdir(parents=True, exist_ok=True)
-    out_file = args.out/"result.json"
-    if out_file.exists():
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        saved = args.out/f"result.draft-{stamp}.json"
-        saved.write_text(out_file.read_text(encoding="utf-8-sig"), encoding="utf-8")
-        result["changes"].append(f"existing result.json saved as {saved.name} before this draft")
-    draft_file = args.out/"evidence-draft.json"
-    draft_file.write_text(json.dumps(draft_payload, ensure_ascii=False, indent=1), encoding="utf-8")
-    result["_draft_file"] = draft_file.name
-    out_file.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    summary = {"case_id": result.get("case_id"), "pdfs": [str(x) for x in pdfs],
-               "index_status": index_status(folder), "pages": index_pages(folder),
-               "tables": len(draft_payload["tables"]), "figures": len(draft_payload["figures"]),
-               "front_matter": "yes" if draft_payload.get("front_matter", {}).get("title") else "partial",
-               "sections": len(draft_payload.get("sections", [])), "equations": len(draft_payload.get("equations", [])),
-               "sources_prefilled": len(result["sources"]), "required_fields": draft_payload["contract"],
-               "index_seconds": round(time.monotonic()-t0, 1), "result": str(out_file),
-               "draft": str(draft_file),
-               "next": f"read {draft_file.name}, fill the contract fields (verify each value), keep sources, set status; "
-                       f"details on demand: evidence.py block/cell/crop; then evidence.py check"}
-    print(json.dumps(summary, ensure_ascii=False))
+    write_json(args.out/"evidence-draft.json", draft_payload)
+    if pending:
+        (args.out/"worklist.md").write_text(
+            contract.build_worklist(pending, doc, task, folders[pdfs[0].name][1]), encoding="utf-8")
+    finalize(args.out, result,
+             lambda r: build_report(r, doc, fields, pending, runtime_info, args.out, args.work, args.case))
+    prov = result.get("_provenance", {})
+    print(json.dumps({"case_id": result.get("case_id"), "status": result["status"],
+                      "tier": runtime_info["tier"], "pdfs": [x.name for x in pdfs],
+                      "index_seconds": round(time.monotonic()-t0, 1),
+                      "auto_fields": sum(1 for v in prov.values() if v == "auto"),
+                      "pending_fields": [f["name"] for f in pending],
+                      "verify_errors": vr["error_count"],
+                      "result": str(args.out/"result.json"),
+                      "next": ("read worklist.md, write answers.json (values + sources), rerun with --commit answers.json"
+                               if pending else "review result.json; rerun with --commit to finalize")}, ensure_ascii=False))
     return rc
+
+
+def write_document(out_dir, folder, stem):
+    doc = document_mod.build(folder)
+    (out_dir/f"{stem}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out_dir/f"{stem}.md").write_text(document_mod.render(doc), encoding="utf-8")
+
+
+def degradations_from(runtime_info, folders):
+    """Honest notes whenever the run is not on the full tier: interpreter heal, poppler fallback,
+    failed extraction (e.g. encrypted PDFs) and OCR gaps."""
+    rows = []
+    heal = runtime_info.get("self_heal") or {}
+    if heal.get("action") in ("exec", "delegate", "installed"):
+        rows.append({"note": f"interpreter self-heal: {heal['action']}", "detail": heal})
+    for name, (pdf, folder) in folders.items():
+        try:
+            index = load(folder/"index.json")
+        except Exception:
+            continue
+        if index.get("status") == "failed":
+            reasons = "; ".join(e.get("reason", "")[:120] for e in index.get("errors", [])[:2])
+            rows.append({"file": name, "note": f"extraction failed: {reasons or index.get('status')}"})
+            continue
+        if index.get("backend") == "poppler":
+            rows.append({"file": name, "note": "poppler backend: word boxes without font baselines or rule "
+                                               "geometry; tables/formulas degraded"})
+        for problem in index.get("problems", []):
+            if "OCR unavailable" in problem or "no usable text layer" in problem:
+                rows.append({"file": name, "note": problem[:200]})
+                break
+    if not runtime_info.get("pymupdf_version"):
+        rows.append({"note": f"capability tier {runtime_info.get('tier')}: no PyMuPDF in this environment"})
+    return rows
+
+
+def commit(args, case, task, refs, runtime_info):
+    """Finalize: fold the agent's answers in, verify strictly, write the deliverables. Exit 1 on errors.
+    Rebuilds from the index on disk — the PDF itself is no longer needed at this point."""
+    answers = load(args.commit) if isinstance(args.commit, Path) and args.commit.is_file() else {}
+    marker = args.work/"primary-index.txt"
+    name = marker.read_text(encoding="utf-8").strip() if marker.is_file() else "case"
+    folder = args.work/name
+    if not folder.joinpath("index.json").is_file():
+        folder = args.work/"case"
+    index = load(folder/"index.json")
+    pdf_name = index.get("source_file") or "document.pdf"
+    folders = {pdf_name: (Path(pdf_name), folder)}
+    previous = load(args.out/"result.json") if (args.out/"result.json").is_file() else {}
+    changes = list(previous.get("changes", []))
+    changes.append(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] --commit with {len(answers)} answer key(s); "
+                   "strict verification ran over every anchor")
+    degradations = degradations_from(runtime_info, folders)
+    result, doc, fields, pending, vr = assemble(case, task, refs, folders, [folders[pdf_name][0]],
+                                                answers, runtime_info, degradations, changes)
+    write_document(args.out, folder, "document")  # keep the exports in sync with the final answer
+    write_json(args.out/"verification.json", vr)
+    finalize(args.out, result,
+             lambda r: build_report(r, doc, fields, pending, runtime_info, args.out, args.work, args.case))
+    print(json.dumps({"case_id": result.get("case_id"), "status": result["status"],
+                      "verify_errors": vr["error_count"], "quote_equivalence": vr["quote_equivalence"],
+                      "anchored_fields": vr["anchored_fields"], "result": str(args.out/"result.json"),
+                      "REPORT": str(args.out/"REPORT.md")}, ensure_ascii=False))
+    return 1 if vr["errors"] else 0
 
 
 if __name__ == "__main__":

@@ -57,13 +57,15 @@ def quote_forms(text):
     raw = " ".join(text.split())
     base = " ".join(expand(text).split())
     joined = " ".join(_LINE_HYPHEN.sub("", expand(text)).split())
-    return {"exact": raw, "ligature": base, "dehyphenated": joined}
+    kept = " ".join(_LINE_HYPHEN.sub("-", text).split())  # raw text: no ligature shortcut across forms
+    return {"exact": raw, "ligature": base, "dehyphenated": joined, "hyphenated": kept}
 
 
 def quote_match(quote, text):
-    """Name of the equivalence that lets `quote` occur in `text`, else None."""
+    """Name of the equivalence that lets `quote` occur in `text`, else None. A kept compound
+    hyphen (non-probabilistic) must match the paper's line break non-\\nprobabilistic too."""
     q, t = quote_forms(quote), quote_forms(text)
     for name in ("exact", "ligature", "dehyphenated"):
-        if q[name] and q[name] in t[name]:
+        if q[name] and (q[name] in t[name] or q[name] in t["hyphenated"]):
             return name
     return None

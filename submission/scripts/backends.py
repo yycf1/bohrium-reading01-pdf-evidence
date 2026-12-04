@@ -262,21 +262,179 @@ def poppler_count(path):
     return int(match[1])
 
 
-def poppler_page(path, number, lang, ocr):
-    raw = command(["pdftotext", "-f", str(number), "-l", str(number), "-cropbox", "-bbox-layout", "-enc", "UTF-8", str(path), "-"])
-    root = ET.fromstring(raw)
-    p = root.find(".//{*}page")
-    w, h = float(p.attrib["width"]), float(p.attrib["height"])
-    xmlbox = lambda e: [float(e.attrib[k]) for k in ("xMin", "yMin", "xMax", "yMax")]
+BOLD_FAMILY = re.compile(r"bold|black|medi|semib|heavy|demi", re.I)
+
+
+def calibrate(runs_px, words_pt, guess):
+    """(scale, dx, dy) mapping pdftohtml pixels onto pdftotext's cropbox points, fitted from
+    same-text word pairs (pdftohtml has no cropbox option, so mediabox pages need an offset)."""
+    from statistics import median
+
+    by_text = defaultdict(list)
+    for wd in words_pt:
+        by_text[wd["text"]].append(wd)
+    used, xs, ys, ws = set(), [], [], []
+    for r in runs_px:
+        gx, gy = r["x"]*guess, r["y1"]*guess
+        best, dist = None, 1e18
+        for i, wd in enumerate(by_text.get(r["text"], [])):
+            if (r["text"], i) in used:
+                continue
+            d = abs(wd["x0"]-gx)+abs(wd["y0"]-gy)
+            if d < dist:
+                dist, best = d, (i, wd)
+        if best and dist < 40:
+            i, wd = best
+            used.add((r["text"], i))
+            xs.append(wd["x0"]-gx)
+            ys.append(wd["y0"]-gy)
+            if r["w"] > 20 and wd["x1"]-wd["x0"] > 10:
+                ws.append((wd["x1"]-wd["x0"])/r["w"])
+    if len(xs) < 8 or not ws:
+        return guess, 0.0, 0.0
+    scale = median(ws)
+    return scale, median(xs), median(ys)
+
+
+def pdftotext_skeleton(path, number):
+    """Lines and words with true cropbox geometry from `pdftotext -bbox-layout` — Poppler's own
+    layout engine, the positional truth of this tier. Returns (w, h, lines); no words -> empty list."""
+    try:
+        raw = command(["pdftotext", "-f", str(number), "-l", str(number), "-cropbox", "-enc", "UTF-8",
+                       "-bbox-layout", str(path), "-"])
+        page = ET.fromstring(raw).find(".//{*}page")
+        w, h = float(page.attrib["width"]), float(page.attrib["height"])
+        xmlbox = lambda e: [float(e.attrib[k]) for k in ("xMin", "yMin", "xMax", "yMax")]
+    except (ValueError, AttributeError, KeyError):
+        return None, None, []
     lines = []
-    for i, b in enumerate(p.findall(".//{*}block")):
-        for line in b.findall("{*}line"):
-            words = [{"text": s.text or "", "bbox": xmlbox(s)} for s in line.findall("{*}word")]
-            for s in words:
-                s.update(size=round(s["bbox"][3]-s["bbox"][1], 2), origin=[s["bbox"][0], s["bbox"][3]], flags=0, font="poppler",
-                         chars=[{"c": s["text"], "bbox": s["bbox"], "origin": [s["bbox"][0], s["bbox"][3]]}])
-            lines.append({"bbox": xmlbox(line), "group": str(i), "spans": words, "method": "poppler", "dir": (1, 0)})
-    issues = ["Poppler word boxes only; no font baselines or rule geometry: scripts, formulas and ruled tables need the PyMuPDF backend or visual review"]
+    for i, block in enumerate(page.findall(".//{*}block")):
+        for line in block.findall("{*}line"):
+            words = [{"text": s.text or "", "bbox": xmlbox(s)}
+                     for s in line.findall("{*}word") if (s.text or "").strip()]
+            if words:
+                lines.append({"group": str(i), "words": words})
+    return w, h, lines
+
+
+def pdftohtml_runs(path, number):
+    """(page width in px, font-carrying word runs) from `pdftohtml -xml`, in its own pixel frame.
+    Only the font metrics are used; pdftohtml justifies its output, so its x positions cannot be
+    trusted against the cropbox. None when pdftohtml is missing or says nothing."""
+    if not shutil.which("pdftohtml"):
+        return None
+    try:
+        raw = command(["pdftohtml", "-xml", "-stdout", "-i", "-q", "-f", str(number), "-l", str(number), str(path)])
+        root = ET.fromstring(raw)
+    except (ValueError, ET.ParseError):
+        return None
+    page = next((e for e in root.iter("page") if e.attrib.get("number") == str(number)), None)
+    if page is None:
+        return None
+    px_w = float(page.attrib.get("width", 0) or 0)
+    specs = {f.attrib["id"]: (float(f.attrib.get("size", 0)), f.attrib.get("family", ""))
+             for f in root.iter("fontspec")}
+    runs = []
+    for t in page.iter("text"):
+        size, family = specs.get(t.attrib.get("font", ""), (0, ""))
+        text = " ".join(((t.text or "") + "".join((x.text or "") + (x.tail or "") for x in t)).split())
+        if not text or not size:
+            continue
+        runs.append({"x": float(t.attrib.get("left", 0)), "y1": float(t.attrib.get("top", 0)),
+                     "w": float(t.attrib.get("width", 0)), "h": float(t.attrib.get("height", 0)),
+                     "size": size, "font": f"poppler:{family}".rstrip(":"),
+                     "flags": 16 if BOLD_FAMILY.search(family) else 0, "text": text, "words": text.split()})
+    return (px_w, runs) if runs else None
+
+
+def fonted_lines(skeleton, runs_px, px_w, w_pt, h_pt):
+    """Skeleton words become spans at their true boxes, clustered into rows by baseline (their own
+    line elements split at font changes: '4.3' alone, 'SQuAD v2.0' apart) and split into column
+    segments on the true x gap. A pdftohtml run's real font size/family/bold attaches to a segment
+    by word overlap — pdftohtml justifies its output, so only its font metrics are trusted. Words
+    without a run keep a word-height pseudo size."""
+    from collections import Counter
+    from textnorm import expand
+
+    runs = []
+    if runs_px and w_pt:
+        flat = [{"text": wd["text"], "x0": wd["bbox"][0], "y0": wd["bbox"][1], "x1": wd["bbox"][2]}
+                for ln in skeleton for wd in ln["words"]]
+        scale, dx, dy = calibrate(runs_px, flat, w_pt/px_w if px_w else 1/1.5)
+        runs = [{"cy": (r["y1"]+r["h"]*.5)*scale+dy, "size": r["size"]*scale, "font": r["font"],
+                 "flags": r["flags"], "count": Counter(expand(w).casefold() for w in r["words"])}
+                for r in runs_px]
+    items = sorted(((ln["group"], wd) for ln in skeleton for wd in ln["words"]),
+                   key=lambda p: p[1]["bbox"][3])
+    heights = sorted(wd["bbox"][3]-wd["bbox"][1] for _, wd in items)
+    med_h = heights[len(heights)//2] if heights else 10
+    rows, current = [], [items[0]]
+    for it in items[1:]:  # words that share a baseline belong to one row, whatever pdftotext called a line
+        if it[1]["bbox"][3]-current[-1][1]["bbox"][3] <= max(2., .35*med_h):
+            current.append(it)
+        else:
+            rows.append(current)
+            current = [it]
+    rows.append(current)
+    lines = []
+    for row in sorted(rows, key=lambda r: sum(wd["bbox"][1]+wd["bbox"][3] for _, wd in r)/len(r)):
+        row = sorted(row, key=lambda p: p[1]["bbox"][0])
+        cy = sum(wd["bbox"][1]+wd["bbox"][3] for _, wd in row)/2/len(row)
+        band = [r for r in runs if abs(r["cy"]-cy) <= max(3., .6*med_h)]
+        segments, cur = [], [row[0]]
+        for a, b in zip(row, row[1:]):
+            if b[1]["bbox"][0]-a[1]["bbox"][2] > max(10, 1.5*med_h):
+                segments.append(cur)  # true geometry: two columns sharing a baseline stay apart
+                cur = []
+            cur.append(b)
+        segments.append(cur)
+        for k, seg in enumerate(segments):
+            wanted = Counter(expand(wd["text"]).casefold() for _, wd in seg)
+            scored = sorted(((sum((wanted & r["count"]).values()), r) for r in band), key=lambda p: -p[0])
+            spans = []
+            for group, wd in seg:
+                b = [round(v, 2) for v in wd["bbox"]]
+                target = expand(wd["text"]).casefold()
+                r = next((q for ov, q in scored if q["count"][target] and ov >= .3*len(seg)), None)
+                spans.append({"text": wd["text"], "bbox": b,
+                              "size": round(r["size"], 2) if r else round(b[3]-b[1], 2),
+                              "origin": [b[0], b[3]], "flags": r["flags"] if r else 0,
+                              "font": r["font"] if r else "poppler",
+                              "chars": [{"c": wd["text"], "bbox": b, "origin": [b[0], b[3]]}]})
+            if spans:
+                lines.append({"bbox": box(rect_union([s["bbox"] for s in spans])), "group": f"{seg[0][0]}.{k}",
+                              "spans": spans, "method": "poppler", "dir": (1, 0)})
+    return lines
+
+
+def whitespace_tables(lines, region):
+    """Word boxes that fall into rows and columns without any rules: a candidate, never confirmed."""
+    words = [w for n in lines for w in n.get("words", [])]
+    if len(words) < 12:
+        return []
+    structure = tables.grid(words, region)
+    if not structure or not tables.plausible(structure, ""):
+        return []
+    structure.update(kind="table_candidate", bbox=rect_union([c["bbox"] for c in structure["cells"]]), source="whitespace")
+    structure = tables.finish(structure, "", "whitespace")
+    structure["kind"] = "table_candidate"
+    return [structure]
+
+
+def poppler_page(path, number, lang, ocr):
+    w, h, skeleton = pdftotext_skeleton(path, number)
+    if skeleton:
+        ph = pdftohtml_runs(path, number)
+        if ph:
+            lines = fonted_lines(skeleton, ph[1], ph[0], w, h)
+            issues = ["Poppler tier: true word geometry from pdftotext, real font sizes/families from pdftohtml; "
+                      "no vector rule geometry — ruled tables are whitespace candidates only; formulas are best-effort linearisations"]
+        else:  # no pdftohtml: word boxes with pseudo sizes (bbox heights)
+            lines = fonted_lines(skeleton, None, 0, w, h)
+            issues = ["Poppler word boxes; no vector rule geometry: ruled tables need the PyMuPDF backend or visual review",
+                      "no pdftohtml font sizes: heading and script detection run on word-height pseudo sizes"]
+    else:
+        lines, issues = [], ["pdftotext returned no word boxes for this page"]
     language, reason = ocr_language(lang) if ocr and not lines else (None, "OCR disabled")
     if not lines and language and shutil.which("pdftoppm"):
         with tempfile.TemporaryDirectory() as tmp:
@@ -288,5 +446,7 @@ def poppler_page(path, number, lang, ocr):
             lines = ocr_png(png, [0, 0, w, h], pixels, language)
     if not lines:
         issues.append(f"no readable text; inspect rendered region ({reason or 'no OCR result'})")
-        return w, h, [], [{"kind": "needs_ocr", "bbox": [0, 0, w, h], "text": ""}], issues, "", None, []
-    return w, h, join_native_fragments(lines), [], issues, "", None, []
+        return w or 0, h or 0, [], [{"kind": "needs_ocr", "bbox": [0, 0, w or 612, h or 792], "text": ""}], issues, "", None, []
+    joined = join_native_fragments(lines)
+    structures = whitespace_tables(joined, [0, 0, w, h])
+    return w, h, joined, structures, issues, "", None, []

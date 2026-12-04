@@ -1109,5 +1109,137 @@
    },
    "determinism_runs_identical": 1
   }
+ },
+ "v13_pipeline": {
+  "date": "2026-12-04",
+  "scope": "v1.3.0 product layer rebuild: runtime self-heal, recursive input discovery, whole-document export (document.py), contract recognition + auto-fill (contract.py), --commit strict verification, envelope (status/sources/uncertainty/changes/pending_human/limitations/errors/degradations/runtime/artifacts/verification), REPORT.md. Engine (layout/tables/linear/textnorm) unchanged.",
+  "e2e_bert_audit_case": {
+   "first_pass": {
+    "status": "partial",
+    "auto_fields": 4,
+    "pending_fields": 1,
+    "verify_errors": 0,
+    "index_seconds": 17.9,
+    "quote_equivalence": {
+     "exact": 10,
+     "dehyphenated": 8
+    }
+   },
+   "commit_with_answers": {
+    "status": "success",
+    "verify_errors": 0,
+    "anchored_fields": "5/5",
+    "result_json_bytes": 72094
+   },
+   "commit_with_bad_anchors": {
+    "exit_code": 1,
+    "errors": [
+     "unknown block_id",
+     "quote not found in indexed text"
+    ],
+    "result_json": "still valid, status partial"
+   }
+  },
+  "document_export": {
+   "attention": {
+    "sections": 29,
+    "references": 40,
+    "tables": 4,
+    "footnotes": 9,
+    "coverage_unassigned_chars": "1200/44567 (2.7%, rotated appendix text listed)",
+    "json_bytes": 184334,
+    "seconds": 1.3
+   },
+   "bert": {
+    "sections": 47,
+    "references": 32,
+    "tables": 8,
+    "footnotes": 23,
+    "coverage_unassigned_chars": "136/70424 (0.2%)",
+    "json_bytes": 285641,
+    "seconds": 2.2
+   },
+   "natcomm": {
+    "sections": 15,
+    "references": 21,
+    "tables": 0,
+    "footnotes": 2,
+    "coverage_unassigned_chars": "1814/42054 (4.3%, rotated y-axis labels)",
+    "json_bytes": 91810,
+    "seconds": 0.8
+   },
+   "mixed_scanned": {
+    "sections": 0,
+    "anomalies": 1,
+    "note": "needs_ocr honest skeleton, 14 chars"
+   }
+  },
+  "contract_shapes_recognised": [
+   "required list",
+   "fields list of dicts",
+   "JSON-Schema nested properties",
+   "alias output.required_fields"
+  ],
+  "failure_paths": {
+   "no_pdf": "status cannot_determine, exit 2, valid result.json",
+   "encrypted_pdf": "status partial, degradation carries the exact pymupdf error"
+  },
+  "multi_pdf": {
+   "case": "task names attention.pdf with natcomm.pdf also present",
+   "result": "primary=attention (title/headings/40 refs), natcomm indexed + document-natcomm.json, limitation noted"
+  },
+  "runtime_self_heal": {
+   "windows_python3_without_pymupdf": "delegate to sibling python with pymupdf, tier pymupdf reported",
+   "posix": "os.execve same argv, HEAL_INFO env carries the outcome"
+  },
+  "input_discovery": {
+   "recursive": true,
+   "case_insensitive": true,
+   "magic_bytes": "%PDF- within first 2048 B",
+   "sources": [
+    "case.json path fields",
+    "task-named",
+    "walk"
+   ],
+   "rejected_fake_pdf": "listed with reason"
+  }
+ },
+ "degraded_tier": {
+  "date": "2026-12-04",
+  "scope": "poppler backend without pymupdf, after the pdftohtml rework (real font sizes/families, baseline row clustering with in-row column splitting, bold family flags)",
+  "bert_headings": {
+   "before_v13": 4,
+   "after_v13": "26 sections (8 numbered: 1,2,3,3.1,3.2,C,C.1,C.2)"
+  },
+  "attention_headings": {
+   "after_v13": "39 sections (22 numbered incl. full 3.2.1-3.2.3 tree)"
+  },
+  "table_candidates": {
+   "whitespace_grid": "0 on both papers; ruled tables are pymupdf-tier work, reported honestly instead of guessed"
+  },
+  "seconds": {
+   "bert": 21.0,
+   "attention": 18.8
+  },
+  "note": "previous poppler tier produced 237 bogus sections on attention (word-height pseudo sizes); that regression was caught and fixed before packaging"
+ },
+ "v13_simharness": {
+  "date": "2026-12-04",
+  "scope": "single-sided DSH-protocol simulation on the BERT audit case (64 wrapper calls / 900 s / 16,384-token responses, shell-only subagent, skill installed at skills/weekly-skill)",
+  "skill_side": {
+   "wrapper_calls": 16,
+   "of_budget": 64,
+   "elapsed_s": 709.3,
+   "within_budget": true,
+   "result_status": "success",
+   "contract_fields": "5/5 delivered (4 auto + 1 agent judgement), 32 sources machine re-verified against the skill index",
+   "flow": "followed the SKILL.md 3-step flow (case_run first pass -> worklist/answers -> --commit)"
+  },
+  "baseline_side": "aborted at call 2 by a local harness wrapper path bug (quoting stripped backslashes, rc=127); a simulation defect, not a skill or baseline verdict - no paired numbers are claimed",
+  "caught_and_fixed": {
+   "defect": "contract.py named-table auto-fill crashed with KeyError 'row' when a cell dict lacked explicit row/col keys",
+   "fix": "derive row/col from the grid key 'r<row>c<col>' by regex instead of indexing cell['row']",
+   "regression_rerun": "same case after fix: first pass 4 auto / 1 pending / verify_errors 0 / index 16.3 s; auto values match the hand-verified gold (SST-2 BERT_LARGE 94.9, MNLI OpenAI GPT 82.1/81.4)"
+  }
  }
 }
